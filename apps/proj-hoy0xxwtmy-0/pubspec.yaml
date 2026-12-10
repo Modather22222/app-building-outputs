@@ -1,0 +1,17 @@
+name: newsy
+description: "نيوزي Newsy — a luxurious bilingual RSS news reader with dark mode, search and article details."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  xml: ^6.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
