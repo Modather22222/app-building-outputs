@@ -1,0 +1,101 @@
+import '../models/recipe.dart';
+
+const List<Recipe> sampleRecipes = [
+  Recipe(
+    id: 'r1',
+    title: 'Garlic Butter Pasta',
+    description: 'A ten-minute weeknight pasta with a glossy garlic butter sauce.',
+    ingredients: [
+      '200 g spaghetti',
+      '3 cloves garlic, sliced',
+      '50 g butter',
+      '30 g grated parmesan',
+      'Black pepper',
+    ],
+    steps: [
+      'Boil the spaghetti in salted water until al dente.',
+      'Melt the butter with the garlic over low heat until fragrant.',
+      'Toss the pasta with the sauce and a splash of pasta water.',
+      'Finish with parmesan and plenty of black pepper.',
+    ],
+    prepMinutes: 10,
+    servings: 2,
+  ),
+  Recipe(
+    id: 'r2',
+    title: 'Lemon Herb Chicken',
+    description: 'Juicy pan-seared chicken thighs in a lemony pan sauce.',
+    ingredients: [
+      '4 chicken thighs',
+      '1 lemon, juiced',
+      '2 tbsp olive oil',
+      '1 tsp dried oregano',
+      'Salt and pepper',
+    ],
+    steps: [
+      'Season the chicken with oregano, salt and pepper.',
+      'Sear in olive oil, skin side down, for 6 minutes.',
+      'Flip, cook 5 more minutes, then add lemon juice.',
+      'Spoon the pan sauce over and rest for 2 minutes.',
+    ],
+    prepMinutes: 25,
+    servings: 4,
+  ),
+  Recipe(
+    id: 'r3',
+    title: 'Berry Yogurt Bowl',
+    description: 'A no-cook breakfast bowl that comes together in two minutes.',
+    ingredients: [
+      '250 g Greek yogurt',
+      '150 g mixed berries',
+      '2 tbsp granola',
+      '1 tsp honey',
+    ],
+    steps: [
+      'Spoon the yogurt into a bowl.',
+      'Top with berries and granola.',
+      'Drizzle with honey and serve.',
+    ],
+    prepMinutes: 5,
+    servings: 1,
+  ),
+  Recipe(
+    id: 'r4',
+    title: 'Smoky Tomato Soup',
+    description: 'A cozy blended soup with smoked paprika and roasted tomatoes.',
+    ingredients: [
+      '800 g canned tomatoes',
+      '1 onion, chopped',
+      '2 cloves garlic',
+      '1 tsp smoked paprika',
+      '300 ml vegetable stock',
+      'Olive oil',
+    ],
+    steps: [
+      'Soften the onion and garlic in olive oil.',
+      'Add paprika, tomatoes and stock; simmer 20 minutes.',
+      'Blend until smooth and season to taste.',
+    ],
+    prepMinutes: 35,
+    servings: 4,
+  ),
+  Recipe(
+    id: 'r5',
+    title: 'Sheet Pan Veggies',
+    description: 'Caramelized roast vegetables with a simple herb finish.',
+    ingredients: [
+      '2 carrots, batons',
+      '1 red onion, wedges',
+      '1 courgette, chunks',
+      '3 tbsp olive oil',
+      'Fresh thyme',
+    ],
+    steps: [
+      'Heat the oven to 220°C.',
+      'Toss the vegetables with oil, salt and thyme.',
+      'Roast for 25 minutes, turning once, until edges char.',
+    ],
+    prepMinutes: 30,
+    servings: 3,
+  ),
+];
