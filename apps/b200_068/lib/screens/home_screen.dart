@@ -1,65 +1,132 @@
 import 'package:flutter/material.dart';
 
-import '../models/category.dart';
 import '../models/expense.dart';
+import '../models/expense_category.dart';
 import '../state/expense_store.dart';
-import '../utils/format.dart';
-import 'add_expense_sheet.dart';
+import 'add_expense_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.store});
 
   final ExpenseStore store;
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  ExpenseCategory? _filter;
+
+  void _openAddExpense() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AddExpenseScreen(store: widget.store),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: store,
-      builder: (BuildContext context, Widget? child) {
-        final List<Expense> expenses = store.expenses;
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        final expenses = widget.store.byCategory(_filter);
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Expense Tracker'),
-            actions: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Text(
-                    '${expenses.length} shown',
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                ),
+            title: const Text('Expenses'),
+            actions: [
+              IconButton(
+                onPressed: _openAddExpense,
+                icon: const Icon(Icons.add),
+                tooltip: 'Add expense',
               ),
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => showAddExpenseSheet(context, store),
+            onPressed: _openAddExpense,
             icon: const Icon(Icons.add),
-            label: const Text('Add expense'),
+            label: const Text('Add'),
           ),
           body: SafeArea(
-            child: Column(
-              children: <Widget>[
-                Padding(
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _SummaryCard(store: store),
+                  sliver: SliverToBoxAdapter(
+                    child: _SummaryCard(store: widget.store),
+                  ),
                 ),
-                _FilterBar(store: store),
-                Expanded(
-                  child: expenses.isEmpty
-                      ? _EmptyState(filter: store.filter)
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                          itemCount: expenses.length,
-                          itemBuilder: (BuildContext context, int index) {
-                            final Expense expense = expenses[index];
-                            return _ExpenseTile(
-                              expense: expense,
-                              store: store,
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _CategoryBreakdownCard(store: widget.store),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _CategoryFilter(
+                      selected: _filter,
+                      onChanged: (category) =>
+                          setState(() => _filter = category),
+                    ),
+                  ),
+                ),
+                if (expenses.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _EmptyState(
+                      filtered: _filter != null,
+                      onAdd: _openAddExpense,
+                      onClearFilter: () => setState(() => _filter = null),
+                    ),
+                  )
+                else ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _filter == null ? 'All expenses' : _filter!.label,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          Text(
+                            '${expenses.length} items',
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: SliverList.separated(
+                      itemCount: expenses.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final expense = expenses[index];
+                        return Dismissible(
+                          key: ValueKey(expense.id),
+                          direction: DismissDirection.endToStart,
+                          background: const _DismissBackground(),
+                          onDismissed: (_) {
+                            widget.store.removeExpense(expense.id);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Deleted "${expense.title}"'),
+                              ),
                             );
                           },
-                        ),
-                ),
+                          child: _ExpenseTile(expense: expense),
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -76,66 +143,53 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final String label = store.filter == null
-        ? 'Total spent'
-        : '${store.filter!.label} total';
-    final int total =
-        store.filter == null ? store.totalCents : store.filteredTotalCents;
-    final Map<ExpenseCategory, int> totals = store.totalsByCategory;
-    final List<ExpenseCategory> top = totals.keys.toList()
-      ..sort((ExpenseCategory a, ExpenseCategory b) =>
-          totals[b]!.compareTo(totals[a]!));
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final foreground = colorScheme.onPrimary;
 
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colors.primaryContainer,
         borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colorScheme.primary, colorScheme.tertiary],
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
+        children: [
           Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: colors.onPrimaryContainer.withValues(alpha: 0.8),
-                ),
+            'Spent this month',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: foreground.withValues(alpha: 0.88),
+            ),
           ),
           const SizedBox(height: 6),
           Text(
-            formatMoney(total),
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: colors.onPrimaryContainer,
-                  fontWeight: FontWeight.w700,
-                ),
+            formatMoney(store.thisMonthTotal),
+            style: theme.textTheme.displaySmall?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: top.take(3).map((ExpenseCategory category) {
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colors.surface.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(category.icon, size: 14, color: category.color),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${category.label} ${formatMoney(totals[category] ?? 0)}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
+            children: [
+              _StatPill(
+                icon: Icons.receipt_long,
+                label: '${store.expenses.length} expenses',
+                foreground: foreground,
+              ),
+              _StatPill(
+                icon: Icons.savings_outlined,
+                label: 'All time ${formatMoney(store.total)}',
+                foreground: foreground,
+              ),
+            ],
           ),
         ],
       ),
@@ -143,40 +197,233 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({required this.store});
+class _StatPill extends StatelessWidget {
+  const _StatPill({
+    required this.icon,
+    required this.label,
+    required this.foreground,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: foreground.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: foreground),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryBreakdownCard extends StatelessWidget {
+  const _CategoryBreakdownCard({required this.store});
 
   final ExpenseStore store;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final totals = store.totalsByCategory;
+    final total = store.total;
+    final active =
+        ExpenseCategory.values
+            .where((category) => (totals[category] ?? 0) > 0)
+            .toList()
+          ..sort((a, b) => totals[b]!.compareTo(totals[a]!));
+
+    if (active.isEmpty || total <= 0) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Spending by category', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            for (final category in active) ...[
+              _BreakdownRow(
+                category: category,
+                amount: totals[category] ?? 0,
+                fraction: (totals[category] ?? 0) / total,
+              ),
+              if (category != active.last) const SizedBox(height: 10),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BreakdownRow extends StatelessWidget {
+  const _BreakdownRow({
+    required this.category,
+    required this.amount,
+    required this.fraction,
+  });
+
+  final ExpenseCategory category;
+  final double amount;
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 14,
+          backgroundColor: category.color.withValues(alpha: 0.16),
+          child: Icon(category.icon, size: 16, color: category.color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      category.label,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                  Text(formatMoney(amount), style: theme.textTheme.labelLarge),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: fraction.clamp(0.0, 1.0).toDouble(),
+                  minHeight: 6,
+                  backgroundColor: colorScheme.surfaceContainerHighest,
+                  color: category.color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryFilter extends StatelessWidget {
+  const _CategoryFilter({required this.selected, required this.onChanged});
+
+  final ExpenseCategory? selected;
+  final ValueChanged<ExpenseCategory?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
     return SizedBox(
-      height: 56,
+      height: 48,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        children: <Widget>[
+        children: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               label: const Text('All'),
-              selected: store.filter == null,
-              onSelected: (_) => store.setFilter(null),
+              selected: selected == null,
+              onSelected: (_) => onChanged(null),
             ),
           ),
-          ...ExpenseCategory.values.map((ExpenseCategory category) {
-            return Padding(
+          for (final category in ExpenseCategory.values)
+            Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                avatar: Icon(category.icon, size: 16),
+                avatar: Icon(category.icon, size: 18, color: category.color),
                 label: Text(category.label),
-                selected: store.filter == category,
-                onSelected: (_) => store.setFilter(
-                  store.filter == category ? null : category,
-                ),
+                selected: selected == category,
+                onSelected: (isSelected) =>
+                    onChanged(isSelected ? category : null),
               ),
-            );
-          }),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.filtered,
+    required this.onAdd,
+    required this.onClearFilter,
+  });
+
+  final bool filtered;
+  final VoidCallback onAdd;
+  final VoidCallback onClearFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 16, 32, 96),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            filtered
+                ? Icons.filter_alt_off_outlined
+                : Icons.receipt_long_outlined,
+            size: 56,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            filtered ? 'Nothing in this category' : 'No expenses yet',
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            filtered
+                ? 'Try a different category or add a new expense.'
+                : 'Add your first expense to start tracking spending.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: filtered ? onClearFilter : onAdd,
+            icon: Icon(filtered ? Icons.clear : Icons.add),
+            label: Text(filtered ? 'Show all' : 'Add expense'),
+          ),
         ],
       ),
     );
@@ -184,68 +431,34 @@ class _FilterBar extends StatelessWidget {
 }
 
 class _ExpenseTile extends StatelessWidget {
-  const _ExpenseTile({required this.expense, required this.store});
+  const _ExpenseTile({required this.expense});
 
   final Expense expense;
-  final ExpenseStore store;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    return Dismissible(
-      key: ValueKey<String>(expense.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.only(right: 24),
-        alignment: Alignment.centerRight,
-        decoration: BoxDecoration(
-          color: colors.errorContainer,
-          borderRadius: BorderRadius.circular(16),
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: expense.category.color.withValues(alpha: 0.16),
+          child: Icon(expense.category.icon, color: expense.category.color),
         ),
-        child: Icon(Icons.delete_outline, color: colors.onErrorContainer),
-      ),
-      onDismissed: (_) {
-        final Expense? removed = store.remove(expense.id);
-        final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text('Removed "${expense.title}"'),
-              action: SnackBarAction(
-                label: 'Undo',
-                onPressed: () {
-                  if (removed != null) {
-                    store.restore(removed);
-                  }
-                },
-              ),
-            ),
-          );
-      },
-      child: Card(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        child: ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: CircleAvatar(
-            backgroundColor: expense.category.color.withValues(alpha: 0.18),
-            child: Icon(expense.category.icon, color: expense.category.color),
-          ),
-          title: Text(
-            expense.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            '${expense.category.label} · ${formatExpenseDate(expense.date)}',
-          ),
-          trailing: Text(
-            formatMoney(expense.amountCents),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+        title: Text(
+          expense.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          '${expense.category.label} • ${formatShortDate(expense.date)}',
+        ),
+        trailing: Text(
+          '-${formatMoney(expense.amount)}',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -253,43 +466,21 @@ class _ExpenseTile extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.filter});
-
-  final ExpenseCategory? filter;
+class _DismissBackground extends StatelessWidget {
+  const _DismissBackground();
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(
-              Icons.receipt_long_outlined,
-              size: 64,
-              color: colors.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              filter == null
-                  ? 'No expenses yet'
-                  : 'No ${filter!.label.toLowerCase()} expenses',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Tap "Add expense" to record your first one.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(16),
       ),
+      child: Icon(Icons.delete_outline, color: colorScheme.onErrorContainer),
     );
   }
 }

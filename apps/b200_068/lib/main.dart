@@ -4,17 +4,17 @@ import 'screens/home_screen.dart';
 import 'state/expense_store.dart';
 
 void main() {
-  runApp(const ExpenseTrackerApp());
+  runApp(const ExpenseApp());
 }
 
-class ExpenseTrackerApp extends StatefulWidget {
-  const ExpenseTrackerApp({super.key});
+class ExpenseApp extends StatefulWidget {
+  const ExpenseApp({super.key});
 
   @override
-  State<ExpenseTrackerApp> createState() => _ExpenseTrackerAppState();
+  State<ExpenseApp> createState() => _ExpenseAppState();
 }
 
-class _ExpenseTrackerAppState extends State<ExpenseTrackerApp> {
+class _ExpenseAppState extends State<ExpenseApp> {
   final ExpenseStore _store = ExpenseStore();
 
   @override
@@ -25,23 +25,25 @@ class _ExpenseTrackerAppState extends State<ExpenseTrackerApp> {
 
   @override
   Widget build(BuildContext context) {
-    const Color seed = Color(0xFF3F6FF4);
     return MaterialApp(
-      title: 'Expense Tracker',
+      title: 'Bound b200_068',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
       home: HomeScreen(store: _store),
+    );
+  }
+
+  ThemeData _buildTheme(Brightness brightness) {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF00695C),
+      brightness: brightness,
+    );
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: colorScheme.surface,
     );
   }
 }

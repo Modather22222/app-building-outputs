@@ -1,16 +1,14 @@
+import 'package:bound_b200_068/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bound_b200_068/main.dart';
-
 void main() {
-  testWidgets('shows the expense tracker with sample data', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const ExpenseTrackerApp());
+  testWidgets('shows the expense tracker home screen', (tester) async {
+    await tester.pumpWidget(const ExpenseApp());
+    await tester.pumpAndSettle();
 
-    expect(find.text('Expense Tracker'), findsOneWidget);
-    expect(find.text('Total spent'), findsOneWidget);
-    expect(find.text('Add expense'), findsOneWidget);
-    expect(find.text('Groceries'), findsOneWidget);
+    expect(find.text('Expenses'), findsOneWidget);
+    expect(find.text('Spent this month'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 }
