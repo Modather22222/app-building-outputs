@@ -1,16 +1,9 @@
-# Bound b200_067 — Daily Habits
+# Bound b200_067 — Habit Tracker
 
-A compact habit tracker built with Flutter and Material 3. Each day shows a
-checklist of your habits with a live completion ring, per-habit streaks, and
-simple day-by-day navigation so you can review recent history. Add habits with
-a name and emoji, tap a card to mark it done, or long-press to delete it.
+A calm, offline habit tracker with a daily checklist. Check habits off, watch
+your progress ring fill, review streaks and the last seven days, browse previous
+days, and add or delete habits with a custom emoji and color. State lives in
+memory for the session, and light/dark themes follow your system setting.
 
-## Run
-
-```sh
-flutter pub get
-flutter run
-```
-
-Habits are kept in memory for the session; the app seeds three examples on
-launch.
+Run it with `flutter pub get` then `flutter run`. Run the smoke test with
+`flutter test`.

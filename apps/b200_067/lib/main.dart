@@ -1,32 +1,44 @@
 import 'package:flutter/material.dart';
 
 import 'screens/home_screen.dart';
+import 'state/habit_store.dart';
 
-void main() => runApp(const HabitTrackerApp());
+void main() => runApp(const HabitApp());
 
-class HabitTrackerApp extends StatelessWidget {
-  const HabitTrackerApp({super.key});
+class HabitApp extends StatefulWidget {
+  const HabitApp({super.key});
 
-  static const Color _seed = Color(0xFF2E7D6F);
+  @override
+  State<HabitApp> createState() => _HabitAppState();
+}
+
+class _HabitAppState extends State<HabitApp> {
+  final HabitStore _store = HabitStore();
+
+  @override
+  void dispose() {
+    _store.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    const seed = Color(0xFF14B8A6);
     return MaterialApp(
       title: 'Bound b200_067',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: _seed),
+        brightness: Brightness.light,
+        colorSchemeSeed: seed,
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _seed,
-          brightness: Brightness.dark,
-        ),
+        brightness: Brightness.dark,
+        colorSchemeSeed: seed,
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(store: _store),
     );
   }
 }
